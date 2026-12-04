@@ -878,7 +878,9 @@ class TestResultView(LoginRequiredMixin, TemplateView):
         context["project"] = project
         context["test"] = test
         context["result"] = result
-        context["status"] = Status(result.status)
+        status = Status(result.status)
+        context["status"] = status
+        context["emphasize_ai"] = status in Status.merge_blocked()
         context["download_url"] = tokenize(
             self.request,
             reverse("projects:result-export", args=[project.path, test.id, result.id]),

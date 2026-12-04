@@ -719,10 +719,21 @@ def test_export_button(page: Page, live_server, admin_user):
 
     button = page.locator("#export-button")
     assert button.is_visible()
-    assert not button.evaluate("el => el.classList.contains('disabled')")
+    assert not button.is_disabled()
+    agent_url = button.get_attribute("data-copy-agent-url")
+    assert agent_url is not None
+    assert (
+        reverse("projects:test-export", args=[project.path, test.id]) + "?token="
+        in agent_url
+    )
 
+    button.click()
+    assert button.locator(".js-copy-url-done").is_visible()
+
+    dropdown_toggle = button.locator("xpath=following-sibling::button")
+    dropdown_toggle.click()
     with page.expect_download() as download_info:
-        button.click()
+        page.get_by_role("link", name="Download JSON").click()
 
     download = download_info.value
     assert download.suggested_filename == f"tab-export-foo-bar-test-{test.pk}.json"
@@ -731,7 +742,7 @@ def test_export_button(page: Page, live_server, admin_user):
     body = Path(path).read_text()
     assert '"name": "flaky-test"' in body
 
-    button.locator("xpath=following-sibling::button").click()
+    dropdown_toggle.click()
     page.get_by_role("link", name="Preview Content").click()
     assert page.url.endswith(
         reverse("projects:test-export-page", args=[project.path, test.id])

@@ -28,18 +28,23 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', function (e) {
         const agentUrlBtn = e.target.closest('[data-copy-agent-url]');
         if (agentUrlBtn) {
-            e.preventDefault();
+            if (agentUrlBtn.disabled) {
+                return;
+            }
             const url = agentUrlBtn.getAttribute('data-copy-agent-url');
             if (!url) {
                 return;
             }
-            copyToClipboard(url);
-            const label = agentUrlBtn.firstChild;
-            const previousText = label.textContent;
-            label.textContent = 'Copied Agent URL';
+            e.preventDefault();
+            const idle = agentUrlBtn.querySelector('.js-copy-url-idle');
+            const done = agentUrlBtn.querySelector('.js-copy-url-done');
+            idle?.classList.add('d-none');
+            done?.classList.remove('d-none');
             setTimeout(function () {
-                label.textContent = previousText;
+                idle?.classList.remove('d-none');
+                done?.classList.add('d-none');
             }, 1000);
+            copyToClipboard(url);
             return;
         }
 

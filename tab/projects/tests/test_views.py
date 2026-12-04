@@ -538,7 +538,6 @@ def describe_tests(expect):
             expect(response.status_code) == 200
             html = response.content.decode("utf-8")
             expect(html).contains(url.format(pk=disabled_test.pk) + "/export.json")
-            expect(html).contains("Copy Agent URL")
             expect(html).contains("data-copy-agent-url")
             expect(html).contains("/export.json?token=")
             expect(html).contains("Maintainer")
@@ -775,7 +774,6 @@ def describe_tests(expect):
                 url.format(pk=disabled_test.pk) + f"/results/{result.pk}"
             )
             result_html = result_page.content.decode("utf-8")
-            expect(result_html).contains("Copy Agent URL")
             expect(result_html).contains("data-copy-agent-url")
             expect(result_html).contains("/export.md?token=")
 
@@ -1256,7 +1254,6 @@ def describe_metrics(expect, admin_client, admin_user, project: Project):
         expect(response.status_code) == 200
         html = response.content.decode("utf-8")
         expect(html).contains(admin_user.email)
-        expect(html).contains("Copy Agent URL")
         expect(html).contains("data-copy-agent-url")
         expect(html).contains("/export.json?token=")
         expect(html).contains("Suite Metrics")

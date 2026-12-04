@@ -129,9 +129,7 @@ class Command(BaseCommand):
     def delete_stale_runs(self, project: Project, dry_run: bool) -> int:
         log.info(f"Cleaning up stale runs: {project}")
 
-        cutoff = self.get_last_activity(project) - (
-            project.result_stale_threshold * 5
-        )
+        cutoff = self.get_last_activity(project) - (project.result_stale_threshold * 5)
         runs = (
             Run.objects.filter(project=project)
             .filter(setup_started_at__lt=cutoff)

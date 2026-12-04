@@ -37,18 +37,18 @@
                 <h5 class="card-title mb-0">Result Details</h5>
                 <div class="btn-group">
                     <button type="button"
-                            class="btn btn-sm btn-outline-secondary"
-                            data-copy-prompt="result-prompt-{{ result.pk }}"
+                            class="btn btn-sm {% if emphasize_ai %}btn-ai{% else %}btn-outline-secondary{% endif %}"
+                            data-copy-agent-url="{{ download_url }}"
                             {% if not result.prompt %}disabled{% endif %}
-                            title="Copy as Markdown">
+                            title="Copy temporary URL for agents">
                         <span aria-hidden="true">
-                            <i class="fa-regular fa-copy js-copy-prompt-idle"></i>
-                            <i class="fa-solid fa-check js-copy-prompt-done d-none"></i>
+                            <i class="fa-regular fa-copy js-copy-url-idle"></i>
+                            <i class="fa-solid fa-check js-copy-url-done d-none"></i>
                         </span>
                         <span class="ms-1 d-none d-sm-inline">AI Prompt</span>
                     </button>
                     <button type="button"
-                            class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split"
+                            class="btn btn-sm {% if emphasize_ai %}btn-ai{% else %}btn-outline-secondary{% endif %} dropdown-toggle dropdown-toggle-split"
                             data-bs-toggle="dropdown"
                             aria-expanded="false"
                             {% if not result.prompt %}disabled{% endif %}>
@@ -62,7 +62,9 @@
                         <li>
                             <button type="button"
                                     class="dropdown-item small"
-                                    data-copy-agent-url="{{ download_url }}">Copy Agent URL<i class="fa-regular fa-copy ms-2" aria-hidden="true"></i></button>
+                                    data-copy-prompt="result-prompt-{{ result.pk }}">
+                                Copy Markdown<span aria-hidden="true"><i class="fa-regular fa-copy ms-2 js-copy-prompt-idle"></i><i class="fa-solid fa-check ms-2 js-copy-prompt-done d-none"></i></span>
+                            </button>
                         </li>
                     </ul>
                 </div>

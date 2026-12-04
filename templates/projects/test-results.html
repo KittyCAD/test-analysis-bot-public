@@ -58,14 +58,19 @@
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h5 class="card-title mb-0">Test Metrics</h5>
                 <div class="btn-group">
-                    <a id="export-button"
-                       href="{% url 'projects:test-export' project.path test.id %}"
-                       class="btn btn-sm btn-outline-secondary"
-                       title="Download as JSON">
-                        <i class="fa-solid fa-download me-1" aria-hidden="true"></i><span>AI Data</span>
-                    </a>
+                    <button id="export-button"
+                            type="button"
+                            class="btn btn-sm {% if expand %}btn-ai{% else %}btn-outline-secondary{% endif %}"
+                            data-copy-agent-url="{{ download_url }}"
+                            title="Copy temporary URL for agents">
+                        <span aria-hidden="true">
+                            <i class="fa-regular fa-copy js-copy-url-idle"></i>
+                            <i class="fa-solid fa-check js-copy-url-done d-none"></i>
+                        </span>
+                        <span class="ms-1">AI Data</span>
+                    </button>
                     <button type="button"
-                            class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split"
+                            class="btn btn-sm {% if expand %}btn-ai{% else %}btn-outline-secondary{% endif %} dropdown-toggle dropdown-toggle-split"
                             data-bs-toggle="dropdown"
                             aria-expanded="false">
                         <span class="visually-hidden">Toggle Dropdown</span>
@@ -76,9 +81,9 @@
                                href="{% url 'projects:test-export-page' project.path test.id %}">Preview Content<i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i></a>
                         </li>
                         <li>
-                            <button type="button"
-                                    class="dropdown-item small"
-                                    data-copy-agent-url="{{ download_url }}">Copy Agent URL<i class="fa-regular fa-copy ms-2" aria-hidden="true"></i></button>
+                            <a class="dropdown-item small"
+                               href="{% url 'projects:test-export' project.path test.id %}"
+                               data-download-export>Download JSON<i class="fa-solid fa-download ms-2" aria-hidden="true"></i></a>
                         </li>
                     </ul>
                 </div>

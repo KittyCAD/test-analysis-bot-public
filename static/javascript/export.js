@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.addEventListener('click', function (e) {
-        const downloadBtn = e.target.closest('#export-button');
+        const downloadBtn = e.target.closest('[data-download-export]');
         if (!downloadBtn) {
             return;
         }

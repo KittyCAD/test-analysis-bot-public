@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.contrib.humanize.templatetags.humanize import naturaltime
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
@@ -10,7 +11,7 @@ import django_tables2 as tables
 import log
 from django_tables2 import A
 
-from .helpers import humanize_duration, insert_breaks
+from .helpers import humanize_duration, insert_breaks, tokenize
 from .models import Result, Run, Status, Suite, Test
 
 
@@ -330,9 +331,19 @@ class TestResultTable(tables.Table):
                 url += f"?{query_string}"
         html = f'<a href="{url}" class="badge text-bg-{status.color} fs-6 text-decoration-none">{status.label}</a>'
         if record.message:
-            details = render_to_string(
-                "projects/_result_modal.html", {"result": record}
-            )
+            modal_context: dict = {
+                "result": record,
+                "emphasize_ai": status in Status.merge_blocked(),
+            }
+            if request := getattr(self, "request", None):
+                modal_context["download_url"] = tokenize(
+                    request,
+                    reverse(
+                        "projects:result-export",
+                        args=[record.test.project.path, record.test.id, record.pk],
+                    ),
+                )
+            details = render_to_string("projects/_result_modal.html", modal_context)
             html = f'<span class="d-inline-flex align-items-center gap-2">{html} {details}</span>'
         return mark_safe(html)
 

@@ -173,9 +173,7 @@ def describe_delete_stale_results(expect):
         result = Result.objects.create(
             test=test, status=Status.PASSED, branch="feature", commit="a1"
         )
-        Result.objects.filter(pk=result.pk).update(
-            created_at=now - timedelta(days=30)
-        )
+        Result.objects.filter(pk=result.pk).update(created_at=now - timedelta(days=30))
 
         deleted = _command_with_budget().delete_stale_results(project, dry_run=False)
 
