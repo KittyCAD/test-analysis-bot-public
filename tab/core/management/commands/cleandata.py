@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand
-from django.db.models import Q, Subquery
+from django.db.models import Max, Q, Subquery
 from django.utils import timezone
 
 import log
@@ -89,10 +89,19 @@ class Command(BaseCommand):
         for release in releases:
             release.delete()
 
+    def get_last_activity(self, project: Project) -> datetime:
+        last_activity = Result.objects.filter(project=project).aggregate(
+            last_activity=Max("created_at")
+        )["last_activity"]
+        if last_activity is None:
+            log.warning(f"No results found, falling back to now: {project}")
+            return timezone.now()
+        return last_activity
+
     def delete_stale_tests(self, project: Project, dry_run: bool) -> int:
         log.info(f"Cleaning up stale tests: {project}")
 
-        cutoff = timezone.now() - project.test_stale_threshold
+        cutoff = self.get_last_activity(project) - project.test_stale_threshold
         tests = Test.objects.filter(
             project=project,
             updated_at__lt=cutoff,
@@ -119,7 +128,10 @@ class Command(BaseCommand):
 
     def delete_stale_runs(self, project: Project, dry_run: bool) -> int:
         log.info(f"Cleaning up stale runs: {project}")
-        cutoff = timezone.now() - (project.result_stale_threshold * 5)
+
+        cutoff = self.get_last_activity(project) - (
+            project.result_stale_threshold * 5
+        )
         runs = (
             Run.objects.filter(project=project)
             .filter(setup_started_at__lt=cutoff)
@@ -148,8 +160,9 @@ class Command(BaseCommand):
     def delete_stale_results(self, project: Project, dry_run: bool) -> int:
         log.info(f"Cleaning up stale results: {project}")
 
-        short_cutoff = timezone.now() - project.result_stale_threshold
-        long_cutoff = timezone.now() - (project.result_stale_threshold * 5)
+        last_activity = self.get_last_activity(project)
+        short_cutoff = last_activity - project.result_stale_threshold
+        long_cutoff = last_activity - (project.result_stale_threshold * 5)
         results = (
             Result.objects.filter(project=project)
             .filter(
