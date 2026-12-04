@@ -372,7 +372,7 @@ class DisabledTestsRegexView(DisabledTestsView):
 class ResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, ListView):
     table_class = ResultTable
     template_name = "projects/results.html"
-    search_labels = ["platform", "target", "browser", "tag"]
+    search_labels = ["status", "platform", "target", "browser", "tag"]
 
     def get_queryset(self):
         if hasattr(self, "_cached_queryset"):
@@ -393,6 +393,7 @@ class ResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, ListVi
 
         suite_id = self.kwargs.get("suite_id")
         search = self.request.GET.get("search")
+        status = self.request.GET.get("status")
         platform = self.request.GET.get("platform")
         target = self.request.GET.get("target")
         browser = self.request.GET.get("browser")
@@ -411,6 +412,8 @@ class ResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, ListVi
             queryset = queryset.filter(
                 Q(suite__name__icontains=search) | Q(test__name__icontains=search)
             )
+        if status:
+            queryset = queryset.filter(status__iexact=status)
         if platform:
             queryset = queryset.filter(platform=platform)
         if target:
@@ -454,6 +457,7 @@ class ResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, ListVi
         context["suites"] = project.suites.active()
         context["suite_id"] = self.kwargs.get("suite_id")
         context["search"] = self.request.GET.get("search", "").strip()
+        context["status"] = self.request.GET.get("status", "").strip()
         context["platform"] = self.request.GET.get("platform", "").strip()
         context["target"] = self.request.GET.get("target", "").strip()
         context["browser"] = self.request.GET.get("browser", "").strip()
@@ -486,6 +490,9 @@ class ResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, ListVi
 
         results_base = self.request.path
         params = self.request.GET.copy()
+        context["clear_status_filter_url"] = _query_url(
+            results_base, params, drop="status"
+        )
         context["clear_platform_filter_url"] = _query_url(
             results_base, params, drop="platform"
         )
@@ -499,12 +506,18 @@ class ResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, ListVi
         context["clear_search_filter_url"] = _query_url(
             results_base, params, drop="search"
         )
-        context["filter_menu_sections"] = _environment_filter_menu(results_base, params)
+        context["filter_menu_sections"] = [
+            _filter_menu_section(results_base, params, "Status", Status.choices),
+            *_environment_filter_menu(results_base, params),
+        ]
         context["show_filter_results_menu"] = any(
             section["links"] for section in context["filter_menu_sections"]
         )
         context["filter_menu_active"] = bool(
-            context["platform"] or context["target"] or context["browser"]
+            context["status"]
+            or context["platform"]
+            or context["target"]
+            or context["browser"]
         )
 
         return context
@@ -575,7 +588,7 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
     table_class = TestResultTable
     template_name = "projects/test-results.html"
     form_class = UpdateTestForm
-    search_labels = ["platform", "target", "browser", "branch", "tag"]
+    search_labels = ["status", "platform", "target", "browser", "branch", "tag"]
 
     def get_queryset(self):
         project = get_object_or_404(
@@ -584,6 +597,7 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         test = get_object_or_404(Test, project=project, id=self.kwargs["test_id"])
 
         branch = self.request.GET.get("branch")
+        status = self.request.GET.get("status")
         platform = self.request.GET.get("platform")
         target = self.request.GET.get("target")
         browser = self.request.GET.get("browser")
@@ -593,6 +607,8 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         queryset = Result.objects.filter_with_default_branches(
             test, branch, all_branches=self.request.GET.get("branches") == "all"
         )
+        if status:
+            queryset = queryset.filter(status__iexact=status)
         if platform:
             queryset = queryset.filter(platform=platform)
         if target:
@@ -655,6 +671,7 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         context["expand"] = expand
         context["branch"] = self.request.GET.get("branch") or ""
         context["branches"] = self.request.GET.get("branches") or ""
+        context["status"] = self.request.GET.get("status", "").strip()
         context["platform"] = self.request.GET.get("platform", "").strip()
         context["target"] = self.request.GET.get("target", "").strip()
         context["browser"] = self.request.GET.get("browser", "").strip()
@@ -689,6 +706,9 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         context["clear_branch_filter_url"] = _query_url(
             test_results_base, params, drop="branch"
         )
+        context["clear_status_filter_url"] = _query_url(
+            test_results_base, params, drop="status"
+        )
         context["clear_platform_filter_url"] = _query_url(
             test_results_base, params, drop="platform"
         )
@@ -704,14 +724,16 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         context["clear_search_filter_url"] = _query_url(
             test_results_base, params, drop="search"
         )
-        context["filter_menu_sections"] = _environment_filter_menu(
-            test_results_base, params
-        )
+        context["filter_menu_sections"] = [
+            _filter_menu_section(test_results_base, params, "Status", Status.choices),
+            *_environment_filter_menu(test_results_base, params),
+        ]
         context["show_filter_results_menu"] = any(
             section["links"] for section in context["filter_menu_sections"]
         )
         context["filter_menu_active"] = bool(
-            context["platform"]
+            context["status"]
+            or context["platform"]
             or context["target"]
             or context["browser"]
             or context["branch"]
@@ -788,6 +810,7 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         return any(
             (params.get(key) or "").strip()
             for key in (
+                "status",
                 "platform",
                 "target",
                 "browser",

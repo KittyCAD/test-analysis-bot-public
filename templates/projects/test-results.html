@@ -212,6 +212,12 @@
                         <i class="fa-solid fa-xmark ms-1"></i>
                     </a>
                 {% endif %}
+                {% if status %}
+                    <a href="{{ clear_status_filter_url }}" class="btn btn-outline-danger">
+                        status:{{ status }}
+                        <i class="fa-solid fa-xmark ms-1"></i>
+                    </a>
+                {% endif %}
                 {% if platform %}
                     <a href="{{ clear_platform_filter_url }}" class="btn btn-outline-danger">
                         platform:{{ platform }}
@@ -235,7 +241,7 @@
                         tag:{{ tag }}
                         <i class="fa-solid fa-xmark ms-1"></i>
                     </a>
-                {% elif search and not platform and not target and not browser %}
+                {% elif search and not status and not platform and not target and not browser %}
                     {% if not branch %}
                         <a href="{{ clear_search_filter_url }}"
                            class="btn btn-outline-danger"
@@ -245,6 +251,7 @@
                 {% include "projects/_search_filter_menu.html" %}
                 <button class="btn btn-outline-primary" type="submit">Search</button>
             </div>
+            <input type="hidden" name="status" value="{{ status }}">
             <input type="hidden" name="platform" value="{{ platform }}">
             <input type="hidden" name="target" value="{{ target }}">
             <input type="hidden" name="browser" value="{{ browser }}">

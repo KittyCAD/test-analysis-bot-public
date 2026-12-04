@@ -554,8 +554,10 @@ def describe_tests(expect):
             expect(html).contains("Show results from all branches")
             expect(html).contains('aria-label="Filter results"')
             expect(html).contains("fa-filter")
+            expect(html).contains(">Status</h6>")
             expect(html).contains(">Target</h6>")
             expect(html).contains(">Browser</h6>")
+            expect(html).contains("status=failed")
             expect(html).contains("target=web")
             expect(html).contains("browser=chrome")
 
@@ -605,6 +607,36 @@ def describe_tests(expect):
             expect(html).excludes("browser:Chrome")
             expect(html).contains(f"{test_url}?browser=chrome")
             expect(html).contains(f"{test_url}?target=web")
+
+        @pytest.mark.django_db
+        def it_filters_results_by_status(project: Project):
+            test = Test.objects.create(project=project, name="status test")
+            test.results.create(
+                branch="main",
+                commit="pass111",
+                status=Status.PASSED,
+                duration=1.0,
+            )
+            test.results.create(
+                branch="main",
+                commit="time222",
+                status=Status.TIMEDOUT,
+                duration=1.0,
+            )
+            test_url = url.format(pk=test.pk)
+            html = admin_client.get(f"{test_url}?status=timedOut").content.decode(
+                "utf-8"
+            )
+            expect(html).contains("time222")
+            expect(html).excludes("pass111")
+            expect(html).contains("status:timedOut")
+
+            html = admin_client.get(f"{test_url}?status=timedout").content.decode(
+                "utf-8"
+            )
+            expect(html).contains("time222")
+            expect(html).excludes("pass111")
+            expect(html).contains("status:timedout")
 
         @pytest.mark.django_db
         def it_redirects_filter_search_to_query_params():
@@ -1010,11 +1042,35 @@ def describe_results(expect, admin_client):
         expect(html).excludes(">Browser</th>")
         expect(html).contains('aria-label="Filter results"')
         expect(html).contains("fa-filter")
+        expect(html).contains(">Status</h6>")
         expect(html).contains(">Target</h6>")
         expect(html).contains(">Platform</h6>")
         expect(html).contains(">Browser</h6>")
         expect(html).contains("Filter tests by name or tag:LABEL...")
         expect(response.context["preselect"]) == str(test.pk)
+
+    @pytest.mark.django_db
+    def it_filters_results_by_status(project: Project):
+        test = Test.objects.create(project=project, name="status test")
+        test.results.create(
+            branch="main",
+            commit="abc123",
+            status=Status.PASSED,
+            duration=1.0,
+        )
+        test.results.create(
+            branch="main",
+            commit="abc123",
+            status=Status.TIMEDOUT,
+            duration=1.0,
+        )
+        html = admin_client.get(f"{url}?status=timedOut").content.decode("utf-8")
+        expect(html).contains("status:timedOut")
+        expect(html).contains("(1 result)")
+
+        html = admin_client.get(f"{url}?status=timedout").content.decode("utf-8")
+        expect(html).contains("status:timedout")
+        expect(html).contains("(1 result)")
 
     @pytest.mark.django_db
     def it_filters_results_by_target_and_browser(project: Project):
