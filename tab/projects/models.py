@@ -738,13 +738,18 @@ class Test(models.Model):
         return candidates[:min_samples]
 
     def update(self, result=None) -> bool:
-        if failure_rated_updated := self.update_failure_rate():
-            self.history.create_from_test(self, result)
+        failure_rated_updated = self.update_failure_rate()
+        block_rate_updated = self.update_block_rate()
+        average_duration_updated = self.update_average_duration()
+        if failure_rated_updated:
+            self.history.create_from_test(self, result, age=timedelta(hours=1))
+        elif average_duration_updated:
+            self.history.create_from_test(self, result, age=timedelta(days=1))
         return any(
             [
                 failure_rated_updated,
-                self.update_block_rate(),
-                self.update_average_duration(),
+                average_duration_updated,
+                block_rate_updated,
             ]
         )
 

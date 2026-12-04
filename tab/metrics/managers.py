@@ -44,8 +44,8 @@ def downsample_histories(histories: list, bucket_hours: float) -> list:
 
 
 class TestHistoryManager(models.Manager):
-    def create_from_test(self, test: Test, result: Result | None = None):
-        limit = timezone.now() - timedelta(hours=1)
+    def create_from_test(self, test: Test, result: Result | None, *, age: timedelta):
+        limit = timezone.now() - age
         if self.filter(test=test, timestamp__gte=limit).exists():
             log.debug(f"Skipped redundant metric creation: {test}")
             return None
