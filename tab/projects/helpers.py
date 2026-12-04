@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.db.models import Count, Max, Min, Q
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone as django_timezone
@@ -28,7 +29,13 @@ if TYPE_CHECKING:
 
 METRICS_JSON_ROOT_META = "The following is exported from the Test Analysis Bot (TAB)."
 METRICS_JSON_TEST_META = "These are the least-reliable and slowest tests in this project. Use this information to triage and suggest fixes."
-METRICS_JSON_RESULT_META = "These are recent results for this test including at least one pass and one fail, if available."
+METRICS_JSON_RESULT_META = (
+    "These are recent results for this test (past day or 100 most recent, plus at least "
+    "one pass and one fail if available). Identical outcomes within the window are "
+    "grouped by (status, branch, target, platform, browser, message); each entry shows "
+    "the newest representative along with an occurrences summary (count, first_seen_at, "
+    "last_seen_at, commits)."
+)
 METRICS_JSON_TEST_HELP_FIELDS = ("failure_rate", "block_rate", "average_duration")
 
 
@@ -233,6 +240,16 @@ def build_result_prompt(result: Result) -> str:
         lines.append("```json")
         lines.append(result.logs_json)
         lines.append("```")
+    lines.append("")
+    lines.append("## Additional research")
+    lines.append("")
+    export_path = reverse("projects:test-export", args=[test.project.path, test.id])
+    lines.append(
+        "Recent results are available if needed. "
+        "Append the same token to access them:"
+    )
+    lines.append("")
+    lines.append(f"{settings.BASE_URL}{export_path}")
     return "\n".join(lines).strip() + "\n"
 
 
@@ -278,7 +295,7 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
             return run.setup_duration if run.setup_duration > 0 else None
         return None
 
-    def result_row(r: Result) -> dict:
+    def result_row(r: Result, group: dict) -> dict:
         return {
             "tab_id": r.pk,
             "tab_url": r.url,
@@ -289,13 +306,19 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
             "platform": r.platform or None,
             "browser": r.browser or None,
             "status": r.status,
+            "occurrences": {
+                "count": group["occurrences"],
+                "first_seen_at": dt_iso(group["first_seen_at"]),
+                "last_seen_at": dt_iso(group["last_seen_at"]),
+                "commits": group["commits"],
+            },
             "setup_duration": setup_duration(r),
             "test_duration": r.duration,
             "message": r.message or None,
             "logs": r.logs,
         }
 
-    def recent_results(test: Test) -> list:
+    def recent_results(test: Test) -> list[tuple[Result, dict]]:
 
         pass_result = (
             test.results.filter(status=Status.PASSED).order_by("-created_at").first()
@@ -307,31 +330,66 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
             .first()
         )
 
-        chosen_ids: list[int] = []
-        seen: set[int] = set()
+        # Window: everything from the past day, or the 100 most recent results when
+        # the test runs rarely. One representative per distinct outcome (its newest
+        # occurrence); commit is ignored so the same outcome across commits collapses.
+        latest_pks = test.results.order_by("-created_at").values("pk")[:100]
+        window = test.results.order_by().filter(
+            Q(created_at__gte=django_timezone.now() - timedelta(days=1))
+            | Q(pk__in=latest_pks)
+        )
+        outcome_keys = ("status", "branch", "target", "platform", "browser", "message")
+        outcomes = (
+            window.values(*outcome_keys)
+            .annotate(
+                first_seen_at=Min("created_at"),
+                last_seen_at=Max("created_at"),
+                occurrences=Count("id"),
+            )
+            .order_by("-last_seen_at")[:limit]
+        )
 
-        def add(r: Result | None) -> None:
-            if r is not None and r.pk not in seen:
-                seen.add(r.pk)
-                chosen_ids.append(r.pk)
+        groups: dict[tuple, dict] = {}
+        chosen: list[Result] = [r for r in (pass_result, fail_result) if r]
+        for outcome in outcomes:
+            key = {name: outcome[name] for name in outcome_keys}
+            key_tuple = tuple(key.values())
+            commits = list(
+                dict.fromkeys(
+                    window.filter(**key)
+                    .exclude(commit="")
+                    .order_by("-created_at")
+                    .values_list("commit", flat=True)
+                )
+            )
+            groups[key_tuple] = {
+                "occurrences": outcome["occurrences"],
+                "first_seen_at": outcome["first_seen_at"],
+                "last_seen_at": outcome["last_seen_at"],
+                "commits": commits,
+            }
+            representative = window.filter(
+                **key, created_at=outcome["last_seen_at"]
+            ).first()
+            if representative is not None:
+                chosen.append(representative)
 
-        add(pass_result)
-        add(fail_result)
+        def group_info(r: Result) -> dict:
+            key_tuple = tuple(getattr(r, name) for name in outcome_keys)
+            if key_tuple in groups:
+                return groups[key_tuple]
+            return {
+                "occurrences": 1,
+                "first_seen_at": r.created_at,
+                "last_seen_at": r.created_at,
+                "commits": [r.commit] if r.commit else [],
+            }
 
-        if len(chosen_ids) < limit:
-            for r in test.results.order_by("-created_at")[:100]:
-                if len(chosen_ids) >= limit:
-                    break
-                add(r)
-
-        if not chosen_ids:
-            return []
-
-        rows = list(test.results.filter(pk__in=chosen_ids))
-        by_pk = {r.pk: r for r in rows}
-        ordered = [by_pk[pk] for pk in chosen_ids if pk in by_pk]
-        ordered.sort(key=lambda r: r.created_at, reverse=True)
-        return ordered[:limit]
+        unique: dict[int, Result] = {}
+        for r in chosen:
+            unique.setdefault(r.pk, r)
+        ordered = sorted(unique.values(), key=lambda r: r.created_at, reverse=True)
+        return [(r, group_info(r)) for r in ordered[:limit]]
 
     now = django_timezone.now()
     if django_timezone.is_aware(now):
@@ -344,7 +402,8 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
         for test in tests:
             selected = recent_results(test)
             result_rows = (
-                [METRICS_JSON_RESULT_META] + [result_row(r) for r in selected]
+                [METRICS_JSON_RESULT_META]
+                + [result_row(r, group) for r, group in selected]
                 if selected
                 else []
             )

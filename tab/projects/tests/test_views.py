@@ -197,7 +197,8 @@ def describe_build_metrics_json(expect, admin_user, project: Project):
             r = test.results.create(
                 branch="main",
                 commit=f"c{i}",
-                status=Status.PASSED,
+                status=Status.FAILED,
+                message=f"error {i}",
                 duration=1.0,
             )
             Result.objects.filter(pk=r.pk).update(
@@ -206,6 +207,84 @@ def describe_build_metrics_json(expect, admin_user, project: Project):
 
         payload = json.loads(build_metrics_json(project, [test]))
         expect(len(payload["tests"][1]["results"])) == 11
+
+    @pytest.mark.django_db
+    def it_collapses_identical_outcomes_across_commits():
+        test = project.tests.create(name="my-test", disabled_user=admin_user)
+        for i in range(5):
+            test.results.create(
+                branch="main",
+                commit=f"c{i}",
+                status=Status.PASSED,
+                duration=1.0,
+            )
+
+        payload = json.loads(build_metrics_json(project, [test]))
+        expect(len(payload["tests"][1]["results"])) == 2
+
+    @pytest.mark.django_db
+    def it_counts_occurrences_of_each_outcome():
+        test = project.tests.create(name="my-test", disabled_user=admin_user)
+        base = timezone.now()
+        commits = ["c0", "c1", "c1", "c2", "c3"]
+        for i, sha in enumerate(commits):
+            r = test.results.create(
+                branch="main",
+                commit=sha,
+                status=Status.PASSED,
+                duration=1.0,
+            )
+            Result.objects.filter(pk=r.pk).update(
+                created_at=base - timedelta(minutes=10 - i)
+            )
+
+        payload = json.loads(build_metrics_json(project, [test]))
+        rows = payload["tests"][1]["results"]
+        expect(len(rows)) == 2
+        row = rows[1]
+        expect(row["occurrences"]["count"]) == 5
+        expect(row["occurrences"]["commits"]) == ["c3", "c2", "c1", "c0"]
+        expect(row["occurrences"]["first_seen_at"]) < row["occurrences"]["last_seen_at"]
+        expect(row["occurrences"]["last_seen_at"]) == row["created_at"]
+
+    @pytest.mark.django_db
+    def it_excludes_older_results_when_the_test_runs_often():
+        test = project.tests.create(name="my-test", disabled_user=admin_user)
+        for i in range(100):
+            r = test.results.create(
+                branch="main",
+                commit=f"c{i}",
+                status=Status.PASSED,
+                duration=1.0,
+            )
+            Result.objects.filter(pk=r.pk).update(
+                created_at=timezone.now() - timedelta(minutes=i)
+            )
+        old = test.results.create(
+            branch="old-branch", commit="old", status=Status.PASSED, duration=1.0
+        )
+        Result.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=3)
+        )
+
+        payload = json.loads(build_metrics_json(project, [test]))
+        rows = payload["tests"][1]["results"]
+        expect(len(rows)) == 2
+        expect(rows[1]["branch"]) == "main"
+        expect(rows[1]["occurrences"]["count"]) == 100
+
+    @pytest.mark.django_db
+    def it_includes_older_results_when_the_test_runs_rarely():
+        test = project.tests.create(name="my-test", disabled_user=admin_user)
+        old = test.results.create(
+            branch="main", commit="old", status=Status.PASSED, duration=1.0
+        )
+        Result.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=5)
+        )
+
+        payload = json.loads(build_metrics_json(project, [test]))
+        expect(len(payload["tests"][1]["results"])) == 2
 
     @pytest.mark.django_db
     def it_serializes_empty_results_when_test_has_none():
@@ -804,6 +883,15 @@ def describe_tests(expect):
             body = response.content.decode("utf-8")
             expect(body).contains("## Test identity")
             expect(body).contains("- Repository: foo/bar")
+            expect(body).contains("## Additional research")
+            expect(body).contains(
+                "Recent results are available if needed. "
+                "Append the same token to access them:"
+            )
+            expect(body).contains(
+                f"http://testserver.com/projects/foo/bar/tests/{disabled_test.pk}"
+                "/export.json\n"
+            )
 
         @pytest.mark.django_db
         def it_allows_ai_prompt_access_with_an_agent_token(client):

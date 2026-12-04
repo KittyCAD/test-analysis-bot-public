@@ -4,6 +4,7 @@ from pathlib import Path
 from django.contrib import messages
 
 import dj_database_url
+from debug_toolbar.settings import PANELS_DEFAULTS
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -257,3 +258,10 @@ DEBUG_TOOLBAR_CONFIG = {
     "TOOLBAR_STORE_CLASS": "debug_toolbar.store.CacheStore",
     "CACHE_BACKEND": "default",
 }
+
+# TODO: Remove this once Debug Toolbar supports Python 3.15
+DEBUG_TOOLBAR_PANELS = [
+    panel
+    for panel in PANELS_DEFAULTS
+    if panel != "debug_toolbar.panels.profiling.ProfilingPanel"
+]

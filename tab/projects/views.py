@@ -1030,7 +1030,7 @@ class MetricsDownloadView(
             Project, repository__iendswith=self.kwargs["path"].strip("/")
         )
         tests = self._least_reliable_tests(project)
-        return self._attachment(project, build_metrics_json(project, tests))
+        return self._attachment(project, build_metrics_json(project, tests, limit=100))
 
 
 class MetricsRawView(ExportAccessMixin, LeastReliableTestsMixin, TemplateView):
@@ -1045,7 +1045,7 @@ class MetricsRawView(ExportAccessMixin, LeastReliableTestsMixin, TemplateView):
         context["project"] = project
         tests = self._least_reliable_tests(project)
         context["heading"] = "AI Data"
-        context["export_body"] = build_metrics_json(project, tests)
+        context["export_body"] = build_metrics_json(project, tests, limit=100)
         context["download_url"] = tokenize(
             self.request,
             reverse("projects:metrics-export", args=[project.path]),
@@ -1074,7 +1074,7 @@ class TestDownloadView(ExportAccessMixin, DataExportMixin, SingleTestMixin, View
 
     def get(self, request, *args, **kwargs):
         project, test = self._project_and_test()
-        body = build_metrics_json(project, [test], limit=25)
+        body = build_metrics_json(project, [test], limit=100)
         return self._attachment(project, body, suffix=f"-test-{test.pk}")
 
 
@@ -1088,7 +1088,7 @@ class TestRawView(ExportAccessMixin, SingleTestMixin, TemplateView):
         context["project"] = project
         context["test"] = test
         context["heading"] = "AI Data"
-        context["export_body"] = build_metrics_json(project, [test], limit=25)
+        context["export_body"] = build_metrics_json(project, [test], limit=100)
         context["download_url"] = tokenize(
             self.request,
             reverse("projects:test-export", args=[project.path, test.id]),

@@ -521,6 +521,7 @@ def describe_result(expect):
             disabled_user = User(username="tab_user", email="user@example.com")
             maintainer = User(username="maintainer", email="maintainer@example.com")
             test = Test(
+                id=42,
                 project=project,
                 suite=suite,
                 name="my-test",
