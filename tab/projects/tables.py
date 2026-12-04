@@ -333,7 +333,7 @@ class TestResultTable(tables.Table):
         if record.message:
             modal_context: dict = {
                 "result": record,
-                "emphasize_ai": status in Status.merge_blocked(),
+                "emphasize": status in Status.merge_blocked(),
             }
             if request := getattr(self, "request", None):
                 modal_context["download_url"] = tokenize(

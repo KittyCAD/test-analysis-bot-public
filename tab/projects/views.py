@@ -649,18 +649,21 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         else:
             weeks = 1.5
 
+        if test.last_result:
+            emphasize = test.failure_rate >= DELTA_THRESHOLD
+        elif result := test.results.first():
+            emphasize = result.status in Status.merge_blocked()
+        else:
+            emphasize = False
+
         if "expand" in self.request.GET:
             expand = self.request.GET["expand"] == "true"
         elif self._has_result_filter(self.request.GET):
             expand = False
         elif "weeks" in self.request.GET:
             expand = True
-        elif test.last_result:
-            expand = test.failure_rate >= DELTA_THRESHOLD
-        elif result := test.results.first():
-            expand = result.status in Status.merge_blocked()
         else:
-            expand = False
+            expand = emphasize
 
         context["project"] = project
         context["test"] = test
@@ -669,6 +672,7 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
             Test.objects.get_parent_and_child_tests(test)
         )
         context["expand"] = expand
+        context["emphasize"] = emphasize
         context["branch"] = self.request.GET.get("branch") or ""
         context["branches"] = self.request.GET.get("branches") or ""
         context["status"] = self.request.GET.get("status", "").strip()
@@ -880,7 +884,7 @@ class TestResultView(LoginRequiredMixin, TemplateView):
         context["result"] = result
         status = Status(result.status)
         context["status"] = status
-        context["emphasize_ai"] = status in Status.merge_blocked()
+        context["emphasize"] = status in Status.merge_blocked()
         context["download_url"] = tokenize(
             self.request,
             reverse("projects:result-export", args=[project.path, test.id, result.id]),

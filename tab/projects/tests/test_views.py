@@ -623,6 +623,18 @@ def describe_tests(expect):
             expect(html).contains("Assign to me")
 
         @pytest.mark.django_db
+        def it_does_not_highlight_ai_button_for_explicit_expand():
+            healthy_test = disabled_test.project.tests.create(
+                name="healthy-test", failure_rate=0.0
+            )
+            healthy_test.results.create(status=Status.PASSED, branch="main")
+            response = admin_client.get(url.format(pk=healthy_test.pk) + "?expand=true")
+            expect(response.status_code) == 200
+            html = response.content.decode("utf-8")
+            expect(html).contains('<details class="troubleshooting mb-3" open>')
+            expect(html).excludes("btn-ai")
+
+        @pytest.mark.django_db
         def it_renders_a_search_filter_below_troubleshooting():
             html = admin_client.get(url.format(pk=disabled_test.pk)).content.decode(
                 "utf-8"
