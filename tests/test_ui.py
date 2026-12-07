@@ -317,7 +317,8 @@ def test_troubleshooting_panel(page: Page, live_server, admin_user):
     )
     Test.objects.filter(pk=test.pk).update(last_result=result, failure_rate=0.05)
     now = timezone.now()
-    rates = [0.05, 0.08, 0.12, 0.18, 0.35, 0.55, 0.72, 0.80, 0.78, 0.82]
+    # Include near-100% points so the chart snapshot covers top-edge rendering
+    rates = [0.05, 0.08, 0.12, 0.18, 0.35, 0.55, 0.72, 0.90, 0.98, 1.0]
     for index, rate in enumerate(rates):
         history = TestHistory.objects.create(
             test=test,
@@ -331,7 +332,7 @@ def test_troubleshooting_panel(page: Page, live_server, admin_user):
     for minutes in range(10, 120, 10):
         history = TestHistory.objects.create(
             test=test,
-            failure_rate=0.84,
+            failure_rate=1.0,
             block_rate=0.5,
             average_duration=1.95,
         )
@@ -357,13 +358,17 @@ def test_troubleshooting_panel(page: Page, live_server, admin_user):
     assert density.get_by_text("sample", exact=True).is_visible()
     assert density.get_by_text("raw", exact=True).is_visible()
 
-    # Hover a data point so the snapshot captures the chart tooltip
+    # Hover the latest point so the snapshot shows a 100% tooltip
     canvas = page.locator("#failureRateChart")
-    wait_for_chart(page, "failureRateChart", index=5)
-    duration = page.evaluate(
-        "() => Chart.getChart('failureRateChart').data.datasets[1].data[5].y"
+    last_index = page.evaluate(
+        "() => Chart.getChart('failureRateChart').data.datasets[0].data.length - 1"
     )
-    assert duration == pytest.approx(1.5)
+    wait_for_chart(page, "failureRateChart", index=last_index)
+    last_rate = page.evaluate(
+        "(i) => Chart.getChart('failureRateChart').data.datasets[0].data[i].y",
+        last_index,
+    )
+    assert last_rate == pytest.approx(100)
     legend = page.evaluate(
         """() => Chart.getChart('failureRateChart').legend.legendItems.map(
             item => item.fillStyle
@@ -372,7 +377,8 @@ def test_troubleshooting_panel(page: Page, live_server, admin_user):
     assert legend == ["#0dcaf0", "#dee2e6"]
     assert page.locator("#failureRateLegend .chart-legend__tip").count() == 2
     center = canvas.evaluate(
-        "el => Chart.getChart(el).getDatasetMeta(0).data[5].getCenterPoint()"
+        "(el, i) => Chart.getChart(el).getDatasetMeta(0).data[i].getCenterPoint()",
+        last_index,
     )
     canvas.hover(position={"x": center["x"], "y": center["y"]})
     page.wait_for_function(
@@ -384,13 +390,17 @@ def test_troubleshooting_panel(page: Page, live_server, admin_user):
     density.get_by_text("raw", exact=True).click()
     assert page.locator("details.troubleshooting").evaluate("el => el.open")
     canvas = page.locator("#failureRateChart")
-    wait_for_chart(page, "failureRateChart", index=5)
+    last_index = page.evaluate(
+        "() => Chart.getChart('failureRateChart').data.datasets[0].data.length - 1"
+    )
+    wait_for_chart(page, "failureRateChart", index=last_index)
     raw_count = page.evaluate(
         "() => Chart.getChart('failureRateChart').data.datasets[0].data.length"
     )
     assert raw_count > 10
     center = canvas.evaluate(
-        "el => Chart.getChart(el).getDatasetMeta(0).data[5].getCenterPoint()"
+        "(el, i) => Chart.getChart(el).getDatasetMeta(0).data[i].getCenterPoint()",
+        last_index,
     )
     canvas.hover(position={"x": center["x"], "y": center["y"]})
     page.wait_for_function(
