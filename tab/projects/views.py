@@ -1003,6 +1003,7 @@ class MetricsView(LeastReliableTestsMixin, LoginRequiredMixin, TemplateView):
         context["project"] = project
         tests_sorted = self._least_reliable_tests(project)
         context["least_reliable_tests"] = tests_sorted
+        context["emphasize"] = len(tests_sorted) >= 5
         context["disabled_test_metrics"] = get_disabled_test_metrics(project)
         context["suite_metrics"] = get_suite_metrics(project)
         context["suite_duration_series"] = list(SUITE_DURATION_SERIES)
