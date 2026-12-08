@@ -290,8 +290,8 @@ def describe_test(expect):
             test.failure_rate = 0
             test.save()
             expect(bool(test.disabled_at)) == False
-            expect(test.disabled_reason) == ""
-            expect(test.disabled_tracker) == None
+            expect(test.disabled_reason) == "Waiting on infra."
+            expect(test.disabled_tracker) == "https://example.com/ticket/1"
             expect(test.disabled_user) == admin_user
 
         @pytest.mark.django_db
