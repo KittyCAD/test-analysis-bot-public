@@ -740,7 +740,7 @@ def describe_tests(expect):
             )
 
         @pytest.mark.django_db
-        def it_drops_blank_filter_params_from_the_url(admin_client, disabled_test: Test):
+        def it_drops_blank_params_from_the_url(admin_client, disabled_test: Test):
             test_url = url.format(pk=disabled_test.pk)
             response = admin_client.get(
                 f"{test_url}?search=&status=&platform=&target=&browser=&tag=&branch=&branches=all"

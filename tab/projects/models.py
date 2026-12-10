@@ -15,6 +15,7 @@ from django.utils import timezone
 import log
 
 from tab.core.models import Organization
+lazy from tab.metrics.models import Alert
 
 from . import managers
 from .constants import (
@@ -763,9 +764,6 @@ class Test(models.Model):
         ):
             log.info(f"Restoring test based on failure rate: {self}")
             self.disabled_at = None
-            # TODO: Find a way to avoid this circular import
-            from tab.metrics.models import Alert
-
             alert = Alert.objects.create(test=self)
             thread = threading.Thread(target=alert.send, kwargs={"forward": False})
             thread.start()
