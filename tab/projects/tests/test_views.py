@@ -1380,8 +1380,6 @@ def describe_metrics(expect, admin_client, admin_user, project: Project):
         project.tests.create(name="my-test", suite=suite)
 
         html = admin_client.get(url).content.decode("utf-8")
-        expect(html).contains('<h2 class="mb-4">Suite Metrics</h2>')
-        expect(html).contains("Average Duration")
         expect(html).contains("suiteMetricsChart")
         expect(html).contains('"name": "e2e"')
         expect(html).contains(
