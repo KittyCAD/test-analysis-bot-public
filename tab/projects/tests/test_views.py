@@ -740,6 +740,15 @@ def describe_tests(expect):
             )
 
         @pytest.mark.django_db
+        def it_drops_blank_filter_params_from_the_url(admin_client, disabled_test: Test):
+            test_url = url.format(pk=disabled_test.pk)
+            response = admin_client.get(
+                f"{test_url}?search=&status=&platform=&target=&browser=&tag=&branch=&branches=all"
+            )
+            expect(response.status_code) == 302
+            expect(response.url) == f"{test_url}?branches=all"
+
+        @pytest.mark.django_db
         def it_skips_auto_expand_when_a_filter_is_provided(project: Project):
             test = Test.objects.create(project=project, name="flaky-filtered")
             result = test.results.create(

@@ -8,6 +8,7 @@ import pytest
 from tab.core.middleware import (
     CrawlerPreviewMiddleware,
     DomainRedirectMiddleware,
+    EmptyQueryParamMiddleware,
     ExceptionLoggingMiddleware,
 )
 
@@ -89,6 +90,53 @@ def describe_domain_redirect_middleware(expect):
         )
         expect(result).is_not(None)
         expect(result.status_code) == 301
+
+
+def describe_empty_query_param_middleware(expect):
+    @pytest.fixture
+    def middleware():
+        return EmptyQueryParamMiddleware(get_response=Mock())
+
+    @pytest.fixture
+    def make_request():
+        def make(query: str, method: str = "GET") -> HttpRequest:
+            req = HttpRequest()
+            req.method = method
+            req.path = "/projects/foo/bar/tests/1"
+            req.GET = QueryDict(query)
+            return req
+
+        return make
+
+    def it_redirects_to_drop_blank_params(middleware, make_request):
+        request = make_request("search=&status=&platform=&branch=main&branches=")
+        response = middleware.process_request(request)
+        expect(response.status_code) == 302
+        expect(response.url) == "/projects/foo/bar/tests/1?branch=main"
+
+    def it_redirects_to_bare_path_when_all_params_are_blank(middleware, make_request):
+        response = middleware.process_request(make_request("search=&status="))
+        expect(response.status_code) == 302
+        expect(response.url) == "/projects/foo/bar/tests/1"
+
+    def it_treats_whitespace_only_values_as_blank(middleware, make_request):
+        response = middleware.process_request(make_request("search=+++&branch=main"))
+        expect(response.url) == "/projects/foo/bar/tests/1?branch=main"
+
+    def it_preserves_repeated_keys(middleware, make_request):
+        response = middleware.process_request(make_request("tag=a&tag=&tag=b&target="))
+        expect(response.url) == "/projects/foo/bar/tests/1?tag=a&tag=b"
+
+    def it_keeps_commas_unescaped(middleware, make_request):
+        response = middleware.process_request(make_request("preselect=1,2,3&search="))
+        expect(response.url) == "/projects/foo/bar/tests/1?preselect=1,2,3"
+
+    def it_passes_through_clean_urls(middleware, make_request):
+        expect(middleware.process_request(make_request("branch=main"))).is_(None)
+        expect(middleware.process_request(make_request(""))).is_(None)
+
+    def it_ignores_non_get_requests(middleware, make_request):
+        expect(middleware.process_request(make_request("search=", "POST"))).is_(None)
 
 
 def _extract_og_tags(html: str) -> dict[str, str]:

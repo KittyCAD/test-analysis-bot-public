@@ -8,6 +8,8 @@ from django.http import (
     HttpRequest,
     HttpResponse,
     HttpResponsePermanentRedirect,
+    HttpResponseRedirect,
+    QueryDict,
 )
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -115,6 +117,37 @@ class DomainRedirectMiddleware(MiddlewareMixin):
             return HttpResponsePermanentRedirect(redirect_url)
 
         return None
+
+
+class EmptyQueryParamMiddleware(MiddlewareMixin):
+    """
+    Redirect GET requests carrying blank query params to the trimmed URL.
+
+    Filter forms submit every field even when it is empty, and some links copy
+    the current query string forward, so URLs pick up noise like
+    ``?search=&status=&branches=``. A blank value means "not set" throughout the
+    app, so dropping it keeps URLs minimal without changing what is shown.
+    """
+
+    def process_request(self, request: HttpRequest) -> HttpResponse | None:
+        if request.method != "GET" or not request.GET:
+            return None
+
+        cleaned = QueryDict(mutable=True)
+        dropped = False
+        for key, values in request.GET.lists():
+            for value in values:
+                if value.strip():
+                    cleaned.appendlist(key, value)
+                else:
+                    dropped = True
+
+        if not dropped:
+            return None
+
+        query = cleaned.urlencode(safe=",")
+        location = f"{request.path}?{query}" if query else request.path
+        return HttpResponseRedirect(location)
 
 
 class CrawlerPreviewMiddleware(MiddlewareMixin):
