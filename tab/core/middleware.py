@@ -185,6 +185,8 @@ class CrawlerPreviewMiddleware(MiddlewareMixin):
         return request.build_absolute_uri(f"{image_path}.png")
 
     def _get_png(self, path: str) -> bytes | None:
+        if path.rstrip("/").endswith((".md", ".json")):
+            return None
         path_parts = [part for part in path.strip("/").split("/") if part]
         if not path_parts:
             return None
@@ -240,6 +242,8 @@ class CrawlerPreviewMiddleware(MiddlewareMixin):
         return None
 
     def _get_html(self, request: HttpRequest, path: str) -> str | None:
+        if path.rstrip("/").endswith((".md", ".json")):
+            return None
         path_parts = [part for part in path.strip("/").split("/") if part]
         if not path_parts:
             return None
@@ -432,7 +436,7 @@ class CrawlerPreviewMiddleware(MiddlewareMixin):
         if len(path_parts) < 3 or path_parts[0] != "projects":
             return False
         tail = path_parts[-1]
-        if tail in {"export", "export.json", "export.md", "regex", "maintainer"}:
+        if tail in {"export", "regex", "maintainer"}:
             return True
         if len(path_parts) >= 2 and path_parts[-2] == "export":
             return True

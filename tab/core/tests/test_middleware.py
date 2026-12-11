@@ -404,3 +404,15 @@ def describe_crawler_preview_middleware(expect):
         image = Image.open(BytesIO(response.content))
         expect(image.size) == (512, 512)
         expect(image.format) == "PNG"
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "projects/test-org/test-repo/tests/1/export.json",
+            "projects/test-org/test-repo/tests/1/results/2/export.md",
+            "projects/test-org/test-repo/metrics/export.json",
+        ],
+    )
+    def it_skips_previews_for_export_download_routes(middleware, http_request, path):
+        expect(middleware._get_html(http_request, path)).is_(None)
+        expect(middleware._get_png(path)).is_(None)
