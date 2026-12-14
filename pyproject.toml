@@ -34,8 +34,8 @@ redis = "^8.2"
 
 # Integrations
 mozilla-django-oidc = "^5.0.2"
-pygithub = "^2.10"
-slack-sdk = "^3.48.0"
+pygithub = "^2.11"
+slack-sdk = "^3.49.0"
 
 # Utilities
 django-extensions = "*"
