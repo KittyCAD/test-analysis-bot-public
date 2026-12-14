@@ -49,7 +49,7 @@ def parse_junit_xml(
 
     xml = ET.fromstring(content)
     if deferred is None:
-        deferred = sum(1 for _ in xml.iterfind(".//testcase")) > 300
+        deferred = sum(1 for _ in xml.iterfind(".//testcase")) > 200
     root_name = xml.get("name", "")
 
     tests_data_to_create: list[dict] = []
