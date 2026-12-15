@@ -1,6 +1,12 @@
 from dataclasses import dataclass
 
 
+@dataclass(frozen=True)
+class SlackThread:
+    channel_id: str
+    thread_ts: str
+
+
 @dataclass
 class Message:
     text: str

@@ -20,7 +20,7 @@ from .constants import (
     DELTA_THRESHOLD,
 )
 from .helpers import send_slack_message
-from .managers import SuiteHistoryManager, TestHistoryManager
+from .managers import AlertManager, SuiteHistoryManager, TestHistoryManager
 from .types import Message
 
 
@@ -182,6 +182,8 @@ class Alert(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     sent_at = models.DateTimeField(null=True, blank=True)
 
+    objects: AlertManager = AlertManager()
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -268,6 +270,7 @@ class Alert(models.Model):
         self, *, forward: bool = True, debug: bool = False, force: bool = False
     ) -> int:
         count = 0
+        thread = Alert.objects.get_recent_thread(self.test, self.pk)
 
         for subscription in self.subscriptions:
 
@@ -286,16 +289,24 @@ class Alert(models.Model):
 
             team: Team = subscription.team
             team.refresh_from_db()
-            if team.recently_alerted and not force:
+
+            thread_ts = None
+            channel_id = team.slack_channel_id
+            if thread and (not channel_id or channel_id == thread.channel_id):
+                channel_id = thread.channel_id
+                thread_ts = thread.thread_ts
+
+            if team.recently_alerted and not force and not thread_ts:
                 log.info(f"Skipped redundant alert for team: {team}")
                 continue
 
             if url := send_slack_message(
                 team.organization,
                 team.slack_channel_name,
-                team.slack_channel_id,
+                channel_id,
                 message,
                 unfurl,
+                thread_ts=thread_ts,
             ):
                 count += 1
                 team.alerted_at = timezone.now()

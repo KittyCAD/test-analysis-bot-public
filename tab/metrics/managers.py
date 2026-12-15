@@ -9,9 +9,11 @@ import log
 from tab.projects.models import Result, Run, Suite, Test
 
 from .constants import HISTORY_CHART_TARGET_POINTS
+from .helpers import parse_slack_permalink
+from .types import SlackThread
 
 if TYPE_CHECKING:
-    from .models import SuiteHistory, TestHistory
+    from .models import Alert, SuiteHistory, TestHistory
 
 
 def format_percentage(value: float, decimals: int = 1) -> str:
@@ -182,3 +184,16 @@ class SuiteHistoryManager(models.Manager):
                 else source.average_teardown_duration
             ),
         }
+
+
+class AlertManager(models.Manager):
+    def get_recent_thread(self, test: Test, exclude_pk: int) -> SlackThread | None:
+        cutoff = timezone.now() - timedelta(days=3)
+        alerts = (
+            self.filter(test=test, sent_at__gte=cutoff)
+            .exclude(url__isnull=True)
+            .exclude(pk=exclude_pk)
+        )
+        if recent := alerts.order_by("-sent_at").first():
+            return parse_slack_permalink(recent.url)
+        return None

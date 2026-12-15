@@ -210,6 +210,75 @@ def describe_alert(expect):
             expect(message.text) == "Manually disabled from blocking merges"
             expect(message.extra) == "unknown user: flaky"
 
+    def describe_send(expect, organization):
+        @pytest.mark.django_db
+        def it_replies_in_recent_alert_thread(mocker):
+            project = Project.objects.create(repository="https://github.com/foo/bar")
+            test = Test.objects.create(
+                project=project,
+                name="my-test",
+                disabled_at=timezone.now(),
+                disabled_reason="flaky",
+            )
+            team = Team.objects.create(
+                organization=organization,
+                slack_channel_name="#primary",
+                slack_channel_id="C0123ABCDEF",
+                alerted_at=timezone.now(),
+            )
+            Subscription.objects.create(team=team, project=project, primary=True)
+
+            Alert.objects.create(
+                test=test,
+                url="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689600123456",
+                sent_at=timezone.now() - timedelta(minutes=10),
+            )
+            disabled_alert = Alert.objects.create(test=test)
+
+            send = mocker.patch(
+                "tab.metrics.models.send_slack_message",
+                return_value="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689660000000",
+            )
+
+            count = disabled_alert.send(forward=False)
+
+            expect(count) == 1
+            expect(send.call_count) == 1
+            expect(send.call_args.kwargs["thread_ts"]) == "1735689600.123456"
+
+        @pytest.mark.django_db
+        def it_posts_top_level_when_previous_alert_is_stale(mocker):
+            project = Project.objects.create(repository="https://github.com/foo/bar")
+            test = Test.objects.create(
+                project=project,
+                name="my-test",
+                disabled_at=timezone.now(),
+                disabled_reason="flaky",
+            )
+            team = Team.objects.create(
+                organization=organization,
+                slack_channel_name="#primary",
+                slack_channel_id="C0123ABCDEF",
+            )
+            Subscription.objects.create(team=team, project=project, primary=True)
+
+            Alert.objects.create(
+                test=test,
+                url="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689600123456",
+                sent_at=timezone.now() - timedelta(days=3, hours=1),
+            )
+            disabled_alert = Alert.objects.create(test=test)
+
+            send = mocker.patch(
+                "tab.metrics.models.send_slack_message",
+                return_value="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689660000000",
+            )
+
+            count = disabled_alert.send(forward=False)
+
+            expect(count) == 1
+            expect(send.call_args.kwargs["thread_ts"]) == None
+
 
 def describe_suite_history(expect):
     @pytest.fixture
