@@ -552,6 +552,8 @@ def describe_result(expect):
                 metadata={
                     "logs": logs,
                     "GITHUB_RUN_ID": "99",
+                    "CI_PR_NUMBER": "7",
+                    "url": "https://preview.example.com",
                     "retry_count": 1,
                     "tags": ["disabled"],
                 },

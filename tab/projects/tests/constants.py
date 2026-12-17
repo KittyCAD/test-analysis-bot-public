@@ -51,6 +51,9 @@ _This turns blocking failures into a non-blocking status to let PRs merge._
 - Target: Desktop
 - Platform: macOS
 - Browser: Chrome
+- Pull Request URL: https://github.com/my-org/my-repo/pull/7
+- CI run URL: https://github.com/my-org/my-repo/actions/runs/99?pr=7
+- Environment URL: https://preview.example.com
 - New failure: true
 
 _New failure: History data indicates the test is only blocking this branch._

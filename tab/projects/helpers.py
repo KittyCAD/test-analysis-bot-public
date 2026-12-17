@@ -209,6 +209,9 @@ def build_result_prompt(result: Result) -> str:
         f"- Platform: {Platform(result.platform).label if result.platform else '—'}"
     )
     lines.append(f"- Browser: {result.browser or '—'}")
+    lines.append(f"- Pull Request URL: {result.merge_url or '—'}")
+    lines.append(f"- CI run URL: {result.run_url or '—'}")
+    lines.append(f"- Environment URL: {result.environment_url or '—'}")
     lines.append(f"- New failure: {str(result.new_failure).lower()}")
     lines.append("")
     lines.append(
@@ -297,8 +300,6 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
 
     def result_row(r: Result, group: dict) -> dict:
         return {
-            "tab_id": r.pk,
-            "tab_url": r.url,
             "created_at": dt_iso(r.created_at),
             "branch": r.branch or None,
             "commit": r.commit or None,
@@ -316,6 +317,12 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
             "test_duration": r.duration,
             "message": r.message or None,
             "logs": r.logs,
+            "urls": {
+                "self": r.url,
+                "pull_request": r.merge_url or None,
+                "ci_run": r.run_url or None,
+                "environment": r.environment_url or None,
+            },
         }
 
     def recent_results(test: Test) -> list[tuple[Result, dict]]:
@@ -409,8 +416,6 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
             )
             test_rows.append(
                 {
-                    "tab_id": test.pk,
-                    "tab_url": test.url,
                     "created_at": dt_iso(test.created_at),
                     "name": test.name,
                     "suite": test.suite.name if test.suite else None,
@@ -427,6 +432,9 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
                         None if test.average_duration < 0 else test.average_duration
                     ),
                     "results": result_rows,
+                    "urls": {
+                        "self": test.url,
+                    },
                 }
             )
 
@@ -434,13 +442,14 @@ def build_metrics_json(project: Project, tests: list[Test], limit: int = 10) -> 
         "message": METRICS_JSON_ROOT_META,
         "exported_at": exported_at,
         "project": {
-            "tab_id": project.pk,
-            "tab_url": settings.BASE_URL
-            + reverse("projects:tests", args=[project.path]),
             "created_at": dt_iso(project.created_at),
             "name": project.name,
-            "repository_url": project.repository,
             "default_branch": project.default_branch,
+            "urls": {
+                "self": settings.BASE_URL
+                + reverse("projects:tests", args=[project.path]),
+                "repository": project.repository,
+            },
         },
         "tests": test_rows,
     }

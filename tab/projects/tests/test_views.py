@@ -87,7 +87,6 @@ def describe_build_metrics_json(expect, admin_user, project: Project):
         expect(len(payload["tests"])) == 2
         expect(len(payload["tests"][1]["results"])) == 2
         expect(payload["tests"][1]["results"][0]) == METRICS_JSON_RESULT_META
-        expect(payload["tests"][1]["results"][1]["tab_id"]) == created.pk
         expect(payload["tests"][1]["results"][1]["branch"]) == "main"
         expect(payload["tests"][1]["results"][1]["commit"]) == "deadbeef"
         expect(payload["tests"][1]["results"][1]["test_duration"]) == 2.5
@@ -106,6 +105,36 @@ def describe_build_metrics_json(expect, admin_user, project: Project):
         )
         payload = json.loads(build_metrics_json(project, [test]))
         expect(payload["tests"][1]["results"][1]["logs"]) == logs
+
+    @pytest.mark.django_db
+    def it_includes_run_and_environment_urls_on_results():
+        test = project.tests.create(name="my-test", disabled_user=admin_user)
+        test.results.create(
+            branch="main",
+            commit="deadbeef",
+            status=Status.FAILED,
+            duration=1.0,
+            metadata={
+                "GITHUB_RUN_ID": "99",
+                "CI_PR_NUMBER": "7",
+                "url": "https://preview.example.com",
+            },
+        )
+        payload = json.loads(build_metrics_json(project, [test]))
+        row = payload["tests"][1]["results"][1]
+        expect(row["urls"]["ci_run"]) == f"{project.repository}/actions/runs/99?pr=7"
+        expect(row["urls"]["environment"]) == "https://preview.example.com"
+        expect(row["urls"]["pull_request"]) == f"{project.repository}/pull/7"
+
+    @pytest.mark.django_db
+    def it_uses_null_for_missing_run_and_environment_urls():
+        test = project.tests.create(name="my-test", disabled_user=admin_user)
+        test.results.create(status=Status.PASSED, duration=1.0)
+        payload = json.loads(build_metrics_json(project, [test]))
+        row = payload["tests"][1]["results"][1]
+        expect(row["urls"]["ci_run"]) == None
+        expect(row["urls"]["environment"]) == None
+        expect(row["urls"]["pull_request"]) == None
 
     @pytest.mark.django_db
     def it_includes_suite_setup_duration_on_results():
@@ -149,14 +178,14 @@ def describe_build_metrics_json(expect, admin_user, project: Project):
         expect(payload["tests"][1]["created_at"]) == fmt_utc(test.created_at)
 
     @pytest.mark.django_db
-    def it_includes_tab_id_and_tab_url_on_project():
+    def it_includes_urls_on_project():
         test = project.tests.create(name="my-test", disabled_user=admin_user)
         payload = json.loads(build_metrics_json(project, [test]))
-        expect(payload["project"]["tab_id"]) == project.pk
         expect(
-            payload["project"]["tab_url"]
+            payload["project"]["urls"]["self"]
             == settings.BASE_URL + reverse("projects:tests", args=[project.path])
         )
+        expect(payload["project"]["urls"]["repository"]) == project.repository
 
     @pytest.mark.django_db
     def it_includes_latest_pass_and_latest_failure_when_both_exist():
