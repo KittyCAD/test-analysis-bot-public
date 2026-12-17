@@ -765,8 +765,10 @@ class Test(models.Model):
             log.info(f"Restoring test based on failure rate: {self}")
             self.disabled_at = None
             alert = Alert.objects.create(test=self)
-            thread = threading.Thread(target=alert.send, kwargs={"forward": False})
-            thread.start()
+            threading.Thread(
+                target=alert.send,
+                kwargs={"should_forward": False, "can_thread": True},
+            ).start()
         self.enabled = bool(
             not self.disabled_at
             and self.last_result

@@ -267,17 +267,24 @@ class Alert(models.Model):
         return Message(text, label, url, extra=extra or "", debug=debug)
 
     def send(
-        self, *, forward: bool = True, debug: bool = False, force: bool = False
+        self,
+        *,
+        should_forward: bool = True,
+        can_thread: bool = False,
+        debug: bool = False,
+        force: bool = False,
     ) -> int:
         count = 0
-        thread = Alert.objects.get_recent_thread(self.test, self.pk)
+        thread = (
+            Alert.objects.get_recent_thread(self.test, self.pk) if can_thread else None
+        )
 
         for subscription in self.subscriptions:
 
             if subscription.primary:
                 message = self.build(debug=debug, url=None if force else self.url)
                 unfurl = bool(self.url) and not force
-            elif not forward:
+            elif not should_forward:
                 log.info(f"Skipped secondary alert for test: {self.test}")
                 continue
             elif self.url:

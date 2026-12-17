@@ -854,8 +854,10 @@ class TestResultsView(LoginRequiredMixin, SingleTableMixin, SearchLabelMixin, Fo
         if newly_disabled:
             log.info(f"Sending alert for disabled test: {test.name}")
             alert = Alert.objects.create(test=test)
-            thread = threading.Thread(target=alert.send, kwargs={"forward": False})
-            thread.start()
+            threading.Thread(
+                target=alert.send,
+                kwargs={"should_forward": False, "can_thread": True},
+            ).start()
         return previously_disabled
 
     def _rerun(self, test: Test, branch: str):

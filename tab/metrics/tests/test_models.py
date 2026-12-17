@@ -211,28 +211,36 @@ def describe_alert(expect):
             expect(message.extra) == "unknown user: flaky"
 
     def describe_send(expect, organization):
+        @pytest.fixture
+        def project():
+            return Project.objects.create(repository="https://github.com/foo/bar")
+
+        @pytest.fixture
+        def team(organization):
+            return Team.objects.create(
+                organization=organization,
+                slack_channel_name="#primary",
+                slack_channel_id="C0123ABCDEF",
+                alerted_at=timezone.now(),
+            )
+
+        def _seed_recent_alert(test):
+            return Alert.objects.create(
+                test=test,
+                url="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689600123456",
+                sent_at=timezone.now() - timedelta(minutes=10),
+            )
+
         @pytest.mark.django_db
-        def it_replies_in_recent_alert_thread(mocker):
-            project = Project.objects.create(repository="https://github.com/foo/bar")
+        def it_replies_in_recent_alert_thread_when_disabled(mocker, project, team):
             test = Test.objects.create(
                 project=project,
                 name="my-test",
                 disabled_at=timezone.now(),
                 disabled_reason="flaky",
             )
-            team = Team.objects.create(
-                organization=organization,
-                slack_channel_name="#primary",
-                slack_channel_id="C0123ABCDEF",
-                alerted_at=timezone.now(),
-            )
             Subscription.objects.create(team=team, project=project, primary=True)
-
-            Alert.objects.create(
-                test=test,
-                url="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689600123456",
-                sent_at=timezone.now() - timedelta(minutes=10),
-            )
+            _seed_recent_alert(test)
             disabled_alert = Alert.objects.create(test=test)
 
             send = mocker.patch(
@@ -240,15 +248,55 @@ def describe_alert(expect):
                 return_value="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689660000000",
             )
 
-            count = disabled_alert.send(forward=False)
+            count = disabled_alert.send(should_forward=False, can_thread=True)
 
             expect(count) == 1
             expect(send.call_count) == 1
             expect(send.call_args.kwargs["thread_ts"]) == "1735689600.123456"
 
         @pytest.mark.django_db
-        def it_posts_top_level_when_previous_alert_is_stale(mocker):
-            project = Project.objects.create(repository="https://github.com/foo/bar")
+        def it_replies_in_recent_alert_thread_when_restored(mocker, project, team):
+            test = Test.objects.create(project=project, name="my-test")
+            Subscription.objects.create(team=team, project=project, primary=True)
+            _seed_recent_alert(test)
+            restore_alert = Alert.objects.create(test=test)
+
+            send = mocker.patch(
+                "tab.metrics.models.send_slack_message",
+                return_value="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689660000000",
+            )
+
+            count = restore_alert.send(should_forward=False, can_thread=True)
+
+            expect(count) == 1
+            expect(send.call_args.kwargs["thread_ts"]) == "1735689600.123456"
+
+        @pytest.mark.django_db
+        def it_posts_top_level_when_threading_disabled(mocker, project, team):
+            test = Test.objects.create(
+                project=project,
+                name="my-test",
+                disabled_at=timezone.now(),
+                disabled_reason="flaky",
+            )
+            Subscription.objects.create(team=team, project=project, primary=True)
+            _seed_recent_alert(test)
+            alert = Alert.objects.create(test=test)
+
+            send = mocker.patch(
+                "tab.metrics.models.send_slack_message",
+                return_value="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689660000000",
+            )
+
+            count = alert.send(should_forward=False, force=True)
+
+            expect(count) == 1
+            expect(send.call_args.kwargs["thread_ts"]) == None
+
+        @pytest.mark.django_db
+        def it_posts_top_level_when_previous_alert_is_stale(
+            mocker, project, organization
+        ):
             test = Test.objects.create(
                 project=project,
                 name="my-test",
@@ -274,7 +322,7 @@ def describe_alert(expect):
                 return_value="https://kittycad.slack.com/archives/C0123ABCDEF/p1735689660000000",
             )
 
-            count = disabled_alert.send(forward=False)
+            count = disabled_alert.send(should_forward=False, can_thread=True)
 
             expect(count) == 1
             expect(send.call_args.kwargs["thread_ts"]) == None

@@ -44,4 +44,4 @@ class Command(BaseCommand):
             return
 
         alert.save()
-        alert.send(forward=False)
+        alert.send(should_forward=False)
