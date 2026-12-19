@@ -1008,7 +1008,7 @@ class Result(models.Model):
             and self.status in Status.merge_blocked()
             and self.branch not in self.test.project.default_branches
             and not self.originated_from_branch
-            and age > PENDING_THRESHOLD
+            and age > PENDING_THRESHOLD / 2
         )
 
     @property
