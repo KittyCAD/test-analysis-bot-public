@@ -35,7 +35,7 @@ redis = "^8.2"
 # Integrations
 mozilla-django-oidc = "^5.0.2"
 pygithub = "^2.11"
-slack-sdk = "^3.49.0"
+slack-sdk = "^3.51.0"
 
 # Utilities
 django-extensions = "*"
@@ -52,7 +52,7 @@ whitenoise = "^6.12"
 [tool.poetry.group.dev.dependencies]
 
 # Formatting
-black = "^26.10"
+black = "^26.12"
 isort = "^9.0.2"
 djlint = "^1.44.2"
 
