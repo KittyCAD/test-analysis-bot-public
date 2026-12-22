@@ -417,6 +417,23 @@ def describe_projects_index(expect, admin_client, organization: Organization):
         expect(html).contains("View Disabled Tests")
 
     @pytest.mark.django_db
+    def it_hides_disabled_tests_button_when_disabled_page_is_empty(project: Project):
+        test = project.tests.create(name="disabled-without-result")
+        test.disabled_at = timezone.now()
+        test.failure_rate = 0.25
+        test.save()
+
+        index_html = admin_client.get(index_url).content.decode("utf-8")
+        disabled_html = (
+            admin_client.get(f"/projects/{project.path}/tests/disabled")
+            .content.decode("utf-8")
+        )
+
+        expect(disabled_html).contains("0 Disabled Tests")
+        expect(index_html).excludes("disabled-tests-btn")
+        expect(index_html).excludes("View Disabled Tests")
+
+    @pytest.mark.django_db
     def it_lists_projects_for_an_exact_email_address(client):
         Organization.objects.create(
             name="Personal",

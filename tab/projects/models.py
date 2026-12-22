@@ -98,10 +98,7 @@ class Project(models.Model):
 
     @property
     def has_disabled_tests(self) -> bool:
-        cutoff = timezone.now() - timedelta(days=7)
-        return self.tests.filter(
-            disabled_at__isnull=False, updated_at__gte=cutoff
-        ).exists()
+        return self.tests.disabled().exists()
 
     def save(self, *args, **kwargs):
         self._update_repository()
