@@ -98,7 +98,7 @@ class Project(models.Model):
 
     @property
     def has_disabled_tests(self) -> bool:
-        return self.tests.disabled().exists()
+        return self.tests.disabled().filter(disabled_at__isnull=False).exists()
 
     def save(self, *args, **kwargs):
         self._update_repository()

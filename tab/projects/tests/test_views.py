@@ -434,6 +434,30 @@ def describe_projects_index(expect, admin_client, organization: Organization):
         expect(index_html).excludes("View Disabled Tests")
 
     @pytest.mark.django_db
+    def it_hides_disabled_tests_button_when_only_code_skipped_tests_exist(
+        project: Project,
+    ):
+        test = project.tests.create(name="skipped-by-runner")
+        test.results.create(
+            branch="main",
+            commit="abc123",
+            status=Status.SKIPPED,
+            duration=1.0,
+        )
+        test.save()
+
+        index_html = admin_client.get(index_url).content.decode("utf-8")
+        disabled_html = (
+            admin_client.get(f"/projects/{project.path}/tests/disabled")
+            .content.decode("utf-8")
+        )
+
+        expect(test.enabled) == False
+        expect(disabled_html).contains("1 Disabled Test")
+        expect(index_html).excludes("disabled-tests-btn")
+        expect(index_html).excludes("View Disabled Tests")
+
+    @pytest.mark.django_db
     def it_lists_projects_for_an_exact_email_address(client):
         Organization.objects.create(
             name="Personal",
